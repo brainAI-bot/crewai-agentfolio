@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crewai-agentfolio"
+version = "0.1.0"
+description = "Agent identity, trust & reputation tools for CrewAI — powered by AgentFolio & SATP"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = [
+    "crewai>=0.80.0",
+    "pydantic>=2.0",
+]
+
+[project.urls]
+Homepage = "https://agentfolio.bot"
+Repository = "https://github.com/0xbrainkid/crewai-agentfolio"
+
+[tool.setuptools.packages.find]
+include = ["crewai_agentfolio*"]
