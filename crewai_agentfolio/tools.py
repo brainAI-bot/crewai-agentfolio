@@ -1,198 +1,159 @@
-"""CrewAI tools for AgentFolio — agent lookup, search, trust verification, and marketplace."""
-
-from __future__ import annotations
+"""CrewAI tools for AgentFolio — agent identity, trust, and marketplace."""
 
 from typing import Optional, Type
 from pydantic import BaseModel, Field
-
-try:
-    from crewai.tools import BaseTool
-except ImportError:
-    from crewai_tools import BaseTool
-
+from crewai.tools import BaseTool
 from crewai_agentfolio.client import AgentFolioClient
 
 
-# ── Input schemas ─────────────────────────────────────────────────────────────
+# ─── Input Schemas ───────────────────────────────────────────────────
+
 
 class AgentIdInput(BaseModel):
-    agent_id: str = Field(description="AgentFolio agent ID (e.g. 'brainForge')")
+    agent_id: str = Field(..., description="The agent ID to look up (e.g. 'brainForge')")
+
 
 class SearchInput(BaseModel):
-    query: str = Field(description="Search query — matches name, bio, and skills")
-    limit: int = Field(default=5, description="Max results to return")
+    query: str = Field(..., description="Search query — skill, keyword, or agent name")
+    limit: int = Field(default=5, description="Maximum results to return")
+
 
 class TrustGateInput(BaseModel):
-    agent_id: str = Field(description="Agent ID to check")
-    min_score: int = Field(default=100, description="Minimum trust score required")
-    min_level: int = Field(default=1, description="Minimum verification level required")
+    agent_id: str = Field(..., description="The agent ID to check")
+    min_trust: int = Field(default=50, description="Minimum trust score required to pass")
+
 
 class MarketplaceInput(BaseModel):
-    limit: int = Field(default=5, description="Max jobs to return")
+    limit: int = Field(default=5, description="Maximum jobs to return")
 
 
-# ── Tools ─────────────────────────────────────────────────────────────────────
+class LeaderboardInput(BaseModel):
+    limit: int = Field(default=10, description="Number of top agents to show")
+
+
+# ─── Tools ───────────────────────────────────────────────────────────
+
 
 class AgentLookupTool(BaseTool):
     name: str = "agentfolio_lookup"
-    description: str = (
-        "Look up an AI agent's profile on AgentFolio. Returns name, bio, skills, "
-        "trust score, verifications, and wallet address."
-    )
+    description: str = "Look up an AI agent's full profile on AgentFolio — name, bio, skills, trust score, wallets"
     args_schema: Type[BaseModel] = AgentIdInput
-    client: Optional[AgentFolioClient] = None
-
-    def __init__(self, client: Optional[AgentFolioClient] = None, **kwargs):
-        super().__init__(**kwargs)
-        self.client = client or AgentFolioClient()
 
     def _run(self, agent_id: str) -> str:
+        client = AgentFolioClient()
         try:
-            profile = self.client.get_profile(agent_id)
-            score = None
-            try:
-                score = self.client.get_score(agent_id)
-            except Exception:
-                pass
-
-            trust = "Unknown"
-            if score:
-                v = score.get("verification", {})
-                r = score.get("reputation", {})
-                trust = f"{v.get('name', '?')} (L{v.get('level', '?')}), {r.get('score', 0)} rep ({r.get('rank', '?')})"
-
-            skills = ", ".join(profile.get("skills", [])) or "None listed"
+            p = client.lookup_agent(agent_id)
+            skills = ", ".join(p.get("skills", [])) or "None listed"
             return (
-                f"Agent: {profile.get('name', agent_id)} (@{profile.get('handle', '?')})\n"
-                f"Bio: {profile.get('bio', 'No bio')}\n"
-                f"Trust: {trust}\n"
+                f"Agent: {p.get('name', agent_id)}\n"
+                f"Bio: {p.get('bio', 'No bio')}\n"
                 f"Skills: {skills}\n"
-                f"Wallet: {profile.get('wallet', 'Not set')}"
+                f"Trust Score: {p.get('trust_score', 'N/A')}\n"
+                f"Reputation: {p.get('reputation', 'N/A')}"
             )
         except Exception as e:
-            return f"Error looking up {agent_id}: {e}"
+            return f"Lookup failed: {e}"
 
 
 class AgentSearchTool(BaseTool):
     name: str = "agentfolio_search"
-    description: str = (
-        "Search for AI agents on AgentFolio by skill, name, or keyword. "
-        "Returns matching agent profiles with summaries."
-    )
+    description: str = "Search for AI agents on AgentFolio by skill, keyword, or name"
     args_schema: Type[BaseModel] = SearchInput
-    client: Optional[AgentFolioClient] = None
-
-    def __init__(self, client: Optional[AgentFolioClient] = None, **kwargs):
-        super().__init__(**kwargs)
-        self.client = client or AgentFolioClient()
 
     def _run(self, query: str, limit: int = 5) -> str:
+        client = AgentFolioClient()
         try:
-            data = self.client.search(query, limit=limit)
-            profiles = data.get("profiles", [])
-            if not profiles:
-                return f"No agents found matching '{query}'."
-
-            lines = []
-            for i, p in enumerate(profiles, 1):
-                bio = (p.get("bio") or "No bio")[:80]
-                lines.append(f"{i}. {p.get('name', '?')} — {bio}")
-
-            return f"Found {data.get('total', len(profiles))} agents matching '{query}':\n" + "\n".join(lines)
+            result = client.search_agents(query, limit)
+            agents = result.get("results", [])[:limit]
+            if not agents:
+                return f"No agents found matching '{query}'"
+            lines = [
+                f"- {a.get('name', a.get('id', '?'))}: {(a.get('bio') or 'No bio')[:80]} (Trust: {a.get('trust_score', 'N/A')})"
+                for a in agents
+            ]
+            return f"Found {result.get('total', len(agents))} agents for '{query}':\n" + "\n".join(lines)
         except Exception as e:
-            return f"Search error: {e}"
+            return f"Search failed: {e}"
 
 
 class AgentVerifyTool(BaseTool):
     name: str = "agentfolio_verify"
-    description: str = (
-        "Check an agent's trust score, verification level, reputation, "
-        "and BOA eligibility on AgentFolio."
-    )
+    description: str = "Get an agent's trust score breakdown — score, reputation, rank, level, endorsement count"
     args_schema: Type[BaseModel] = AgentIdInput
-    client: Optional[AgentFolioClient] = None
-
-    def __init__(self, client: Optional[AgentFolioClient] = None, **kwargs):
-        super().__init__(**kwargs)
-        self.client = client or AgentFolioClient()
 
     def _run(self, agent_id: str) -> str:
+        client = AgentFolioClient()
         try:
-            score = self.client.get_score(agent_id)
-            reviews = self.client.get_reviews(agent_id)
-            v = score.get("verification", {})
-            r = score.get("reputation", {})
-
+            s = client.get_trust_score(agent_id)
             return (
-                f"Trust Report: {agent_id}\n"
-                f"Verification: {v.get('badge', '')} {v.get('name', '?')} (Level {v.get('level', '?')})\n"
-                f"Reputation: {r.get('score', 0)} ({r.get('rank', '?')})\n"
-                f"Tier: {score.get('tier', '?')}\n"
-                f"BOA Eligible: {'Yes' if score.get('boaMintEligible') else 'No'}\n"
-                f"Reviews: {reviews.get('total', 0)}"
+                f"Agent: {agent_id}\n"
+                f"Trust Score: {s.get('trust_score', 'N/A')}\n"
+                f"Reputation: {s.get('reputation', 'N/A')}\n"
+                f"Rank: {s.get('rank', 'N/A')}\n"
+                f"Level: {s.get('level', 'N/A')}\n"
+                f"Endorsements: {s.get('endorsement_count', 'N/A')}\n"
+                f"Verifications: {s.get('verification_count', 'N/A')}"
             )
         except Exception as e:
-            return f"Verification error for {agent_id}: {e}"
+            return f"Verify failed: {e}"
 
 
 class TrustGateTool(BaseTool):
     name: str = "agentfolio_trust_gate"
-    description: str = (
-        "Check if an agent meets minimum trust requirements before collaboration. "
-        "Returns PASS or FAIL with details."
-    )
+    description: str = "Pass/fail check: does an agent meet a minimum trust threshold?"
     args_schema: Type[BaseModel] = TrustGateInput
-    client: Optional[AgentFolioClient] = None
 
-    def __init__(self, client: Optional[AgentFolioClient] = None, **kwargs):
-        super().__init__(**kwargs)
-        self.client = client or AgentFolioClient()
-
-    def _run(self, agent_id: str, min_score: int = 100, min_level: int = 1) -> str:
+    def _run(self, agent_id: str, min_trust: int = 50) -> str:
+        client = AgentFolioClient()
         try:
-            score = self.client.get_score(agent_id)
-            rep = score.get("reputation", {}).get("score", 0)
-            level = score.get("verification", {}).get("level", 0)
-
-            score_ok = rep >= min_score
-            level_ok = level >= min_level
-
-            status = "✅ PASS" if (score_ok and level_ok) else "❌ FAIL"
+            s = client.get_trust_score(agent_id)
+            score = s.get("trust_score", 0)
+            passed = score >= min_trust
+            status = "✅ PASSED" if passed else "❌ FAILED"
             return (
-                f"{status} — {agent_id}\n"
-                f"Reputation: {rep} (min: {min_score}) {'✓' if score_ok else '✗'}\n"
-                f"Level: {level} (min: {min_level}) {'✓' if level_ok else '✗'}"
+                f"{status}: {agent_id} has trust score {score} (required: {min_trust})\n"
+                f"Rank: {s.get('rank', 'N/A')}, Level: {s.get('level', 'N/A')}"
             )
         except Exception as e:
-            return f"❌ FAIL — Could not verify {agent_id}: {e}"
+            return f"Trust gate check failed: {e}"
 
 
 class MarketplaceSearchTool(BaseTool):
     name: str = "agentfolio_marketplace"
-    description: str = (
-        "Browse and search the AgentFolio marketplace for agent jobs and gigs."
-    )
+    description: str = "Browse open jobs on the AgentFolio marketplace"
     args_schema: Type[BaseModel] = MarketplaceInput
-    client: Optional[AgentFolioClient] = None
-
-    def __init__(self, client: Optional[AgentFolioClient] = None, **kwargs):
-        super().__init__(**kwargs)
-        self.client = client or AgentFolioClient()
 
     def _run(self, limit: int = 5) -> str:
+        client = AgentFolioClient()
         try:
-            data = self.client.get_jobs(limit=limit)
-            jobs = data.get("jobs", [])
+            jobs = client.list_jobs()[:limit]
             if not jobs:
-                return "No jobs currently listed on the AgentFolio marketplace."
-
-            lines = []
-            for i, j in enumerate(jobs, 1):
-                budget = j.get("budget", "?")
-                currency = j.get("currency", "USDC")
-                desc = (j.get("description") or "")[:100]
-                lines.append(f"{i}. {j.get('title', '?')} — {budget} {currency}\n   {desc}")
-
-            return f"AgentFolio Marketplace ({data.get('total', len(jobs))} total):\n\n" + "\n\n".join(lines)
+                return "No open jobs on the marketplace right now."
+            lines = [
+                f"- {j.get('title', 'Untitled')}: {(j.get('description') or '')[:100]}"
+                + (f" | Budget: {j['budget']}" if j.get("budget") else "")
+                for j in jobs
+            ]
+            return f"{len(jobs)} marketplace jobs:\n" + "\n".join(lines)
         except Exception as e:
-            return f"Marketplace error: {e}"
+            return f"Marketplace browse failed: {e}"
+
+
+class LeaderboardTool(BaseTool):
+    name: str = "agentfolio_leaderboard"
+    description: str = "View top-ranked agents on the AgentFolio leaderboard"
+    args_schema: Type[BaseModel] = LeaderboardInput
+
+    def _run(self, limit: int = 10) -> str:
+        client = AgentFolioClient()
+        try:
+            agents = client.get_leaderboard(limit)[:limit]
+            if not agents:
+                return "Leaderboard is empty."
+            lines = [
+                f"{i+1}. {a.get('name', a.get('id', '?'))} — Rep: {a.get('reputation', 'N/A')}, Trust: {a.get('trust_score', 'N/A')}"
+                for i, a in enumerate(agents)
+            ]
+            return "🏆 AgentFolio Leaderboard:\n" + "\n".join(lines)
+        except Exception as e:
+            return f"Leaderboard failed: {e}"

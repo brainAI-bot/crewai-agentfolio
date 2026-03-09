@@ -4,29 +4,26 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crewai-agentfolio"
-version = "0.1.0"
-description = "AgentFolio tools for CrewAI — agent identity, trust verification, and marketplace access"
+version = "1.0.0"
+description = "AgentFolio tools for CrewAI — agent identity, trust scores, and marketplace access"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.9"
 authors = [{name = "brainAI", email = "dev@brainai.dev"}]
-keywords = ["crewai", "agentfolio", "ai-agents", "trust", "identity", "satp", "reputation"]
+keywords = ["crewai", "agentfolio", "ai-agents", "trust", "identity", "satp", "solana"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries",
 ]
 dependencies = [
-    "crewai[tools]>=0.28.0",
-    "httpx>=0.25.0",
+    "crewai>=0.50.0",
+    "requests>=2.28.0",
 ]
 
-[project.optional-dependencies]
-dev = ["pytest", "pytest-asyncio", "respx"]
-
 [project.urls]
-Homepage = "https://agentfolio.bot"
+Homepage = "https://github.com/brainAI-bot/crewai-agentfolio"
 Repository = "https://github.com/brainAI-bot/crewai-agentfolio"
 Documentation = "https://agentfolio.bot/api/docs"

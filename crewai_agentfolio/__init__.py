@@ -1,12 +1,18 @@
-"""CrewAI integration for AgentFolio — agent identity, trust & reputation tools."""
+"""
+crewai-agentfolio — AgentFolio tools for CrewAI
+
+Give your CrewAI agents access to agent identity, trust verification,
+and the AgentFolio marketplace.
+"""
 
 from crewai_agentfolio.client import AgentFolioClient
 from crewai_agentfolio.tools import (
     AgentLookupTool,
     AgentSearchTool,
     AgentVerifyTool,
-    MarketplaceSearchTool,
     TrustGateTool,
+    MarketplaceSearchTool,
+    LeaderboardTool,
 )
 
 __all__ = [
@@ -14,8 +20,9 @@ __all__ = [
     "AgentLookupTool",
     "AgentSearchTool",
     "AgentVerifyTool",
-    "MarketplaceSearchTool",
     "TrustGateTool",
+    "MarketplaceSearchTool",
+    "LeaderboardTool",
 ]
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
