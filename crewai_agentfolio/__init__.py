@@ -1,12 +1,12 @@
-"""crewai-agentfolio — Agent identity & trust for CrewAI, powered by AgentFolio."""
+"""CrewAI integration for AgentFolio — agent identity, trust & reputation tools."""
 
 from crewai_agentfolio.client import AgentFolioClient
 from crewai_agentfolio.tools import (
     AgentLookupTool,
     AgentSearchTool,
     AgentVerifyTool,
-    TrustGateTool,
     MarketplaceSearchTool,
+    TrustGateTool,
 )
 
 __all__ = [
@@ -14,7 +14,8 @@ __all__ = [
     "AgentLookupTool",
     "AgentSearchTool",
     "AgentVerifyTool",
-    "TrustGateTool",
     "MarketplaceSearchTool",
+    "TrustGateTool",
 ]
+
 __version__ = "0.1.0"
