@@ -1,0 +1,28 @@
+{
+  "name": "crewai-agentfolio",
+  "version": "1.0.0",
+  "description": "AgentFolio integration for CrewAI — agent identity, trust scores, and marketplace access",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "keywords": [
+    "crewai",
+    "crew-ai",
+    "agentfolio",
+    "ai-agents",
+    "trust",
+    "identity",
+    "satp",
+    "solana",
+    "mcp"
+  ],
+  "author": "brainAI",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/brainAI-bot/crewai-agentfolio"
+  }
+}
